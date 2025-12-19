@@ -1,65 +1,128 @@
-import Image from "next/image";
+'use client';
 
-export default function Home() {
+import { useState, useEffect, useMemo, useCallback } from 'react';
+import { getEmails } from '@/lib/api';
+import { IEmail } from '@/types';
+import { FiltersBar } from '@/components/FiltersBar';
+import { EmailTable } from '@/components/EmailTable';
+import { Pagination } from '@/components/Pagination';
+import { LoadingSpinner } from '@/components/LoadingSpinner';
+import { ErrorMessage } from '@/components/ErrorMessage';
+
+export default function Dashboard() {
+  const [emails, setEmails] = useState<IEmail[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [limit] = useState(5);
+  const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(0);
+  
+  // Filter states
+  const [statusFilter, setStatusFilter] = useState<'sent' | 'failed' | ''>('');
+  const [emailFilter, setEmailFilter] = useState('');
+  
+  // Search state (client-side)
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Fetch emails from API
+  const fetchEmails = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await getEmails({
+        page,
+        limit,
+        status: statusFilter,
+        email: emailFilter,
+      });
+      setEmails(response.emails);
+      setTotalPages(response.pagination.totalPages);
+      setTotal(response.pagination.totalCount);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to fetch emails');
+    } finally {
+      setLoading(false);
+    }
+  }, [page, limit, statusFilter, emailFilter]);
+
+  useEffect(() => {
+    fetchEmails();
+  }, [fetchEmails]);
+
+  // Client-side search filtering
+  const filteredEmails = useMemo(() => {
+    if (!searchQuery.trim()) {
+      return emails;
+    }
+    
+    const query = searchQuery.toLowerCase();
+    return emails.filter((email) => {
+      return (
+        email.name.toLowerCase().includes(query) ||
+        email.email.toLowerCase().includes(query) ||
+        email.subject.toLowerCase().includes(query) ||
+        email.from.toLowerCase().includes(query) ||
+        email.to.toLowerCase().includes(query) ||
+        email.message.toLowerCase().includes(query)
+      );
+    });
+  }, [emails, searchQuery]);
+
+  // Handle filter changes (reset to page 1)
+  const handleStatusFilterChange = useCallback((value: 'sent' | 'failed' | '') => {
+    setStatusFilter(value);
+    setPage(1);
+  }, []);
+
+  const handleEmailFilterChange = useCallback((value: string) => {
+    setEmailFilter(value);
+    setPage(1);
+  }, []);
+
+  const handlePageChange = useCallback((newPage: number) => {
+    setPage(newPage);
+  }, []);
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
+    <div className="min-h-screen bg-zinc-50 dark:bg-black p-4 sm:p-6 lg:p-8">
+      <div className="max-w-7xl mx-auto">
+        <div className="mb-6">
+          <h1 className="text-3xl font-bold text-black dark:text-zinc-50 mb-2">
+            Ticketing Dashboard
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+          <p className="text-zinc-600 dark:text-zinc-400">
+            Manage and monitor email tickets
           </p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
+
+        <FiltersBar
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          statusFilter={statusFilter}
+          onStatusFilterChange={handleStatusFilterChange}
+          emailFilter={emailFilter}
+          onEmailFilterChange={handleEmailFilterChange}
+        />
+
+        {error && <ErrorMessage error={error} onRetry={fetchEmails} /> }
+
+        {loading ? (
+          <LoadingSpinner />
+        ) : (
+          <>
+            <EmailTable emails={filteredEmails} searchQuery={searchQuery} />
+            <Pagination
+              currentPage={page}
+              totalPages={totalPages}
+              totalCount={total}
+              filteredCount={filteredEmails.length}
+              hasSearchQuery={!!searchQuery}
+              onPageChange={handlePageChange}
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+          </>
+        )}
+      </div>
     </div>
   );
 }
