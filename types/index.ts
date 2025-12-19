@@ -32,3 +32,12 @@ export interface GetEmailsResponse {
   pagination: PaginationInfo;
 }
 
+export interface User {
+  id: string;
+  email: string;
+  username: string;
+  profileUrl: string;
+  role: 'admin' | 'user';
+  createdAt: string;
+  updatedAt: string;
+}

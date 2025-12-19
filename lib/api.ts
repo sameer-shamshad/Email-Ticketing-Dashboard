@@ -1,7 +1,5 @@
+import axios from '@/lib/axios';
 import { GetEmailsParams, GetEmailsResponse } from '@/types';
-
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL;
-
 export async function getEmails(params: GetEmailsParams = {}): Promise<GetEmailsResponse> {
   const { page = 1, limit = 50, status = '', email = '' } = params;
   
@@ -16,13 +14,13 @@ export async function getEmails(params: GetEmailsParams = {}): Promise<GetEmails
   if (email) {
     queryParams.append('email', email);
   }
+ 
+  const response = await axios.get(`/api/email?${queryParams.toString()}`);
   
-  const response = await fetch(`${API_BASE_URL}/api/email?${queryParams.toString()}`);
-  
-  if (!response.ok) {
-    throw new Error(`Failed to fetch emails: ${response.statusText}`);
+  if (response.status !== 200) {
+    throw new Error(`Failed to fetch emails: ${response.status}`);
   }
   
-  return response.json();
+  return response.data;
 }
 
